@@ -19,7 +19,7 @@ jobs:
       issues: write
       id-token: write
       actions: read
-    uses: schubydoo/shared-workflows/.github/workflows/claude-review.yml@226e302a1485350c89200de28bb1b40b9ec26de7 # v1.0.27
+    uses: schubydoo/shared-workflows/.github/workflows/claude-review.yml@3fce2a923e2caf05ea62d26d4a2feea7b2d0b8f7 # v1.0.28
     secrets:
       app-client-id: ${{ secrets.PODSPINE_CI_APP_CLIENT_ID }}
       app-private-key: ${{ secrets.PODSPINE_CI_APP_PRIVATE_KEY }}
