@@ -64,7 +64,7 @@ metrics = "0.24.6"
 # `default-features = false` drops the crate's own hyper listener and the
 # rustls/aws-lc-rs push-gateway stack: Podspine renders from the handle and
 # serves it on its own axum listener, so none of that is reachable.
-metrics-exporter-prometheus = { version = "0.18.3", default-features = false }
+metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
 # errors
 thiserror = "2"
 anyhow = "1"
