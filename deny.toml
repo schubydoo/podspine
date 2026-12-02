@@ -4,6 +4,12 @@
 [advisories]
 version = 2
 yanked = "deny"
+# The default checks only direct dependencies for unsound advisories.
+# rustsec-autofix.yml acts on every unsound crate, so CI must count the same crates.
+unsound = "all"
+# The default checks only direct dependencies for unmaintained advisories, so an
+# unmaintained indirect crate would pass CI with no report.
+unmaintained = "all"
 
 [bans]
 multiple-versions = "warn"
