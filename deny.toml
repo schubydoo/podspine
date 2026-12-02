@@ -12,6 +12,17 @@ wildcards = "deny"
 # "wildcard" to cargo-deny, but expected and correct. Only EXTERNAL wildcard
 # deps are the smell this rule is meant to catch.
 allow-wildcard-paths = true
+# Older copies that upstream crates still hold. No feature removes them. Remove
+# an entry when cargo-deny reports it as unmatched.
+skip = [
+    # axum-range 1.0.0 (newest) requires axum-extra 0.10.
+    { crate = "axum-extra:<0.11", reason = "held by axum-range 1.0.0" },
+    # headers 0.4.2 (newest) requires base64 0.22 and sha1 0.10 (cpufeatures 0.2).
+    { crate = "base64:<0.23", reason = "held by headers 0.4.2" },
+    { crate = "cpufeatures:<0.3", reason = "held by sha1 0.10 through headers 0.4.2" },
+    # maud_macros, proc-macro2-diagnostics and tracing-attributes use syn 2.
+    { crate = "syn:<3", reason = "proc-macro crates not yet on syn 3" },
+]
 
 [licenses]
 version = 2
