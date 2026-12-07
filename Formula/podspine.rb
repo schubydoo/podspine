@@ -8,7 +8,7 @@
 class Podspine < Formula
   desc "Self-hosted server that turns audiobooks into per-chapter podcast feeds"
   homepage "https://github.com/schubydoo/podspine"
-  version "1.9.0"
+  version "1.9.2"
   license "AGPL-3.0-only"
 
   # Podspine shells out to ffmpeg/ffprobe at runtime.
@@ -16,23 +16,23 @@ class Podspine < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/schubydoo/podspine/releases/download/v1.9.0/podspine-v1.9.0-darwin-arm64"
-      sha256 "914c942baf941e26c0398ab82b84669d09bf4e26f7d83b1a450b489a18569bb6"
+      url "https://github.com/schubydoo/podspine/releases/download/v1.9.2/podspine-v1.9.2-darwin-arm64"
+      sha256 "5db73a52fcc80ce7f99a7d7a8ed21cfd059fca562b99bf3329aad373b37421a3"
     end
     on_intel do
-      url "https://github.com/schubydoo/podspine/releases/download/v1.9.0/podspine-v1.9.0-darwin-amd64"
-      sha256 "396ef1e22c98ef16b69d5fdedef1e4ae3e7ca6bebec7a45673c3064d3b68f4fa"
+      url "https://github.com/schubydoo/podspine/releases/download/v1.9.2/podspine-v1.9.2-darwin-amd64"
+      sha256 "6fe036e64bb4ad1eea4f686025c135269c242da1ec2bb0bbc27240de18e47cd6"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/schubydoo/podspine/releases/download/v1.9.0/podspine-v1.9.0-linux-amd64"
-      sha256 "604e7a33283184c8db2a6328e26d0d9fb4d48b477215cc06d477477022bf65f9"
+      url "https://github.com/schubydoo/podspine/releases/download/v1.9.2/podspine-v1.9.2-linux-amd64"
+      sha256 "d256f61b1fac1f06112ee958b11c918d46e9f0ba342391509588e699abcf3cfc"
     end
     on_arm do
-      url "https://github.com/schubydoo/podspine/releases/download/v1.9.0/podspine-v1.9.0-linux-arm64"
-      sha256 "ba90f0b4e9d7e0f99f304c85a5634150f2b3bbd68fa2d13b671ec3f3642121bd"
+      url "https://github.com/schubydoo/podspine/releases/download/v1.9.2/podspine-v1.9.2-linux-arm64"
+      sha256 "e3b727babb1aa37cb7692aee1d26c493e878e551101ac6695a79bd9c68aa3d1d"
     end
   end
 

@@ -14,7 +14,7 @@
         pkgs = nixpkgs.legacyPackages.${system};
         podspine = pkgs.rustPlatform.buildRustPackage {
           pname = "podspine";
-          version = "1.9.0";
+          version = "1.9.2";
           src = self;
           cargoLock.lockFile = ./Cargo.lock;
 
