@@ -6,7 +6,10 @@ name: Packaging manifest bump
 # `brew`/`scoop`/`nix` would keep serving whatever the committed manifests
 # pin, frozen until someone bumps them by hand.
 #
-# On every published release, this workflow regenerates each manifest's
+# release.yml starts this workflow (workflow_dispatch) after it publishes a
+# release, because a release that GITHUB_TOKEN publishes fires no
+# `release: published` run. That trigger still covers a release published by
+# hand. For each release, this workflow regenerates each manifest's
 # version/url/hash from the release's authoritative checksums.txt (via
 # scripts/bump_packaging.py) and opens a PR. It does NOT push to main: main is
 # branch-protected, and the bump is reviewable. A manifest not yet on main is

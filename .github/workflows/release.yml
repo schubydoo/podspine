@@ -124,6 +124,7 @@ jobs:
       contents: write # create the release + upload assets
       id-token: write # Sigstore keyless (Fulcio OIDC) + provenance
       attestations: write # actions/attest-build-provenance
+      actions: write # start packaging-bump.yml (workflow_dispatch)
     steps:
       - name: Fetch built binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -180,13 +181,13 @@ jobs:
       # Publish via the runner's built-in gh CLI instead of a third-party action
       # (zizmor superfluous-actions). This job is the only place that creates
       # the Release, and it runs only after every binary built. So a failed or
-      # slow build never leaves a "latest" release without assets, and the
-      # `release: published` event (packaging-bump.yml) fires with the assets
-      # already attached. gh creates the release as a draft, uploads the
-      # assets, and then publishes it. If the Release already exists (a re-run,
-      # or a release made by hand), attach the assets to it.
+      # slow build never leaves a "latest" release without assets. gh creates
+      # the release as a draft, uploads the assets, and then publishes it. If
+      # the Release already exists (a re-run, or a release made by hand),
+      # attach the assets to it.
       # GH_REPO lets gh resolve the repo without a checkout in this job.
       - name: Publish GitHub Release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -235,6 +236,20 @@ jobs:
             notes=(--generate-notes)
           fi
           gh release create "$TAG" "${assets[@]}" --title "$TAG" "${notes[@]}" $prerelease
+          echo "created=true" >> "$GITHUB_OUTPUT"
+      # A release that GITHUB_TOKEN publishes starts no other workflow, so the
+      # `release: published` trigger of packaging-bump.yml does not fire for
+      # it. workflow_dispatch is the exception to that rule, so start the
+      # manifest bump here. Do this only for a stable tag that this job
+      # released. packaging-bump.yml refuses a pre-release tag, and a release
+      # made by hand already started it through its own event.
+      - name: Start the packaging manifest bump
+        if: ${{ steps.publish.outputs.created == 'true' && !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run packaging-bump.yml --ref main -f tag="$TAG"
 
   image:
     name: Multi-arch image → GHCR (provenance + signed)
