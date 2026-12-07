@@ -11,6 +11,13 @@
 # actionlint needed for `$/` (the former .github/actionlint.yaml) is gone.
 profile: default
 
+# The self-hosted runner pool of the maintainer's Mac mini. Only the macOS leg of the
+# `test` job in ci.yml uses it, and only for code from this repository (see the comment
+# there). Declaring the label here lets a workflow name it, so keep new uses rare.
+self-hosted-runner:
+  labels:
+    - mmini-macos
+
 # Keep this list equal to the required status checks of the `main` ruleset. The rule
 # unreachable-required-check then fails lint when a renamed job, or a `paths:` or
 # `branches:` filter, would leave a required check pending forever.
