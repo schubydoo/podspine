@@ -16,6 +16,11 @@ name: tap-sync-trigger
 # tap/bucket-scoped podspine-ci App token with `actions:write` ONLY (never
 # contents:write): the minimal cross-repo surface that `workflow run` needs.
 # Workflow-level permissions stay read-only.
+#
+# No `concurrency:` on purpose. The job runs only when a packaging-bump PR
+# merges, about once per release, and a duplicate dispatch is harmless (each
+# sync no-ops on an unchanged manifest). So there is no run to cancel.
+# jactionlint ignore=concurrency-limits
 on:
   pull_request:
     types: [closed]

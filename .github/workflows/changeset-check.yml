@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write # post/update the advisory sticky comment
 
 concurrency:
   group: changeset-check-${{ github.event.pull_request.number }}
@@ -30,6 +29,9 @@ jobs:
           && github.head_ref != 'release' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # post/update the advisory sticky comment
     steps:
       # An optional podspine-ci App token for a larger API budget. Soft-fail,
       # so that a missing or rotated App degrades to GITHUB_TOKEN and does not

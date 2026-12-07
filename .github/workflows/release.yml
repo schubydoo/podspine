@@ -33,6 +33,7 @@ jobs:
   binaries:
     name: Build ${{ matrix.name }} binary
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       # Do not let one platform's failure cancel the others: a release run
       # must show every target's result.
@@ -120,6 +121,7 @@ jobs:
     name: Sign + provenance + GitHub Release
     needs: binaries
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write # create the release + upload assets
       id-token: write # Sigstore keyless (Fulcio OIDC) + provenance
@@ -155,7 +157,7 @@ jobs:
           cd release
           # One SBOM per binary (skip any SBOM already present, so that the
           # loop never SBOMs a SBOM).
-          for f in podspine-${TAG}-*; do
+          for f in "podspine-${TAG}-"*; do
             case "$f" in *.sbom.cdx.json) continue ;; esac
             syft "$f" -o "cyclonedx-json=${f}.sbom.cdx.json"
           done
@@ -164,7 +166,7 @@ jobs:
           # transitively through its hash. (A single podspine-${TAG}-* glob
           # now covers binaries AND their SBOMs: the old two-glob form
           # double-counted the SBOMs.)
-          sha256sum podspine-${TAG}-* > checksums.txt
+          sha256sum "podspine-${TAG}-"* > checksums.txt
           cosign sign-blob --bundle checksums.txt.sigstore.json checksums.txt --yes
       - name: SLSA build provenance
         id: provenance
@@ -195,7 +197,7 @@ jobs:
         run: |
           set -euo pipefail
           assets=(
-            release/podspine-${TAG}-*
+            "release/podspine-${TAG}-"*
             release/checksums.txt
             release/checksums.txt.sigstore.json
             release/podspine.intoto.jsonl
@@ -255,6 +257,7 @@ jobs:
     name: Multi-arch image → GHCR (provenance + signed)
     needs: binaries
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write # push to GHCR

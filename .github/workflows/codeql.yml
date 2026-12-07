@@ -13,6 +13,10 @@ name: CodeQL
 #
 # NOTE: action refs are pinned to full commit SHAs (the repo's Actions policy
 # requires it; also satisfies Scorecard Pinned-Dependencies); Renovate keeps them current.
+#
+# A push to a branch with an open PR runs this workflow twice, once per
+# trigger. That is deliberate: see the `push` and `pull_request` reasons above.
+# jactionlint ignore=duplicate-triggers
 
 on:
   push:
