@@ -1,11 +1,18 @@
 name: Knope Release
 
 # knope's "publish" half. When the `chore: prepare release X.Y.Z` PR (opened
-# by knope-prepare.yml from the `release` branch) merges, knope creates the
-# GitHub Release + tag from the CHANGELOG notes. The tag is pushed as the
-# podspine-ci App (not GITHUB_TOKEN), so it triggers release.yml, which does
-# the actual signed build (binaries + SLSA provenance + SBOM + GHCR image).
-# So this workflow deliberately does NOT build or sign anything.
+# by knope-prepare.yml from the `release` branch) merges, this workflow
+# creates the vX.Y.Z tag. The tag is created as the podspine-ci App (not
+# GITHUB_TOKEN), so it triggers release.yml, which does the actual signed
+# build (binaries + SLSA provenance + SBOM + GHCR image) and then publishes
+# the GitHub Release with the CHANGELOG notes. So this workflow deliberately
+# does NOT build, sign, or publish anything.
+#
+# It does not run `knope release`: that step publishes the GitHub Release at
+# once, before the build. A failed or slow build then left a published
+# "latest" release with no assets (v1.9.1), and the one-line installers got a
+# 404. knope has no setting to only tag, because the [github] table that its
+# release PR needs also makes `Release` publish.
 #
 # GATED behind the `KNOPE_ENABLED` repo variable. It triggers on the MERGE of
 # the release PR (head branch `release`), not on a commit-message marker
@@ -59,15 +66,23 @@ jobs:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Install knope
-        uses: knope-dev/action@19617851f9f13ab2f27a05989c55efb18aca3675 # v2.1.2
-        with:
-          # renovate: datasource=github-releases depName=knope-dev/knope extractVersion=^knope/v(?<version>.+)$
-          version: 0.24.0
-      # knope creates the GitHub Release + tag as the App token, which
-      # triggers release.yml (the signed build). This is a no-op when the
-      # version already has a release.
-      - name: Create the tag + GitHub Release
-        run: knope release --verbose
+      # Create the tag through the API as the App token, which triggers
+      # release.yml (the signed build). The version is the workspace version
+      # in Cargo.toml, the line knope's versioned_files rewrites. This is a
+      # no-op when the tag already exists.
+      - name: Create the release tag
         env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' Cargo.toml)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::expected one workspace version line in Cargo.toml, got: '$version'"; exit 1; }
+          tag="v${version}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null; then
+            echo "Tag ${tag} already exists; nothing to do."
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/${tag}" -f sha="${SHA}" --jq .ref

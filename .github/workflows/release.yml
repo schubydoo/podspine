@@ -178,9 +178,13 @@ jobs:
           [ -s "$BUNDLE" ] || { echo "no provenance bundle produced" >&2; exit 1; }
           cp "$BUNDLE" release/podspine.intoto.jsonl
       # Publish via the runner's built-in gh CLI instead of a third-party action
-      # (zizmor superfluous-actions). Create-or-update: knope-release may have
-      # already created the Release (with CHANGELOG notes) before this tag-triggered
-      # run, so attach assets to it; otherwise (manual/Knope-off tag) create it.
+      # (zizmor superfluous-actions). This job is the only place that creates
+      # the Release, and it runs only after every binary built. So a failed or
+      # slow build never leaves a "latest" release without assets, and the
+      # `release: published` event (packaging-bump.yml) fires with the assets
+      # already attached. gh creates the release as a draft, uploads the
+      # assets, and then publishes it. If the Release already exists (a re-run,
+      # or a release made by hand), attach the assets to it.
       # GH_REPO lets gh resolve the repo without a checkout in this job.
       - name: Publish GitHub Release
         env:
@@ -202,9 +206,35 @@ jobs:
           case "$TAG" in *-*) prerelease="--prerelease" ;; esac
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber
-          else
-            gh release create "$TAG" "${assets[@]}" --title "$TAG" --generate-notes $prerelease
+            exit 0
           fi
+          # The notes are the tag's CHANGELOG.md section, as knope wrote it:
+          # the lines after "## <version> (date)" up to the next "## ", with
+          # each heading one level up ("### Fixes" becomes "## Fixes"). This is
+          # the text that `knope release` published before. A tag with no
+          # section (a tag pushed by hand) gets GitHub's generated notes.
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/${GH_REPO}/contents/CHANGELOG.md?ref=${TAG}" > CHANGELOG.md
+          # The awk drops the blank lines at the start and the end.
+          awk -v ver="${TAG#v}" '
+            $0 ~ "^## " && found { exit }
+            $0 == "## " ver || index($0, "## " ver " ") == 1 { found = 1; next }
+            !found { next }
+            $0 == "" { if (started) blanks++; next }
+            {
+              if ($0 ~ /^###+ /) sub(/^#/, "")
+              for (; blanks > 0; blanks--) print ""
+              started = 1
+              print
+            }
+          ' CHANGELOG.md > notes.md
+          if [ -s notes.md ]; then
+            notes=(--notes-file notes.md)
+          else
+            echo "::warning::CHANGELOG.md has no section for ${TAG#v}; using generated notes."
+            notes=(--generate-notes)
+          fi
+          gh release create "$TAG" "${assets[@]}" --title "$TAG" "${notes[@]}" $prerelease
 
   image:
     name: Multi-arch image → GHCR (provenance + signed)

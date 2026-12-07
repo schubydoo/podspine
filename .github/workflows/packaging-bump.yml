@@ -112,10 +112,10 @@ jobs:
         run: |
           set -euo pipefail
           tmp="$(mktemp -d)"
-          # release.yml publishes the release before its 5-platform matrix
-          # finishes the asset uploads, so `release: published` can fire
-          # before checksums.txt exists. Wait for it (up to ~20 min); do not
-          # race to a hard failure.
+          # release.yml publishes the release only after it attaches the
+          # assets, so checksums.txt is normally there at once. A release
+          # made by hand can still be published before its assets. Wait for
+          # checksums.txt (up to ~20 min); do not race to a hard failure.
           #
           # `any(...)` yields a literal `true`/`false` and never an empty
           # string, so a "not present yet" result cannot be misread as
