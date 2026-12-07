@@ -1,5 +1,5 @@
 {
-    "version": "1.9.0",
+    "version": "1.9.2",
     "description": "Self-hosted server that turns audiobooks into per-chapter podcast feeds",
     "homepage": "https://github.com/schubydoo/podspine",
     "license": "AGPL-3.0-only",
@@ -9,8 +9,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/schubydoo/podspine/releases/download/v1.9.0/podspine-v1.9.0-windows-amd64.exe#/podspine.exe",
-            "hash": "bef0839479ce19ad17aa3129d54fa79e53e284899b7831a0ced5143e363a86cc"
+            "url": "https://github.com/schubydoo/podspine/releases/download/v1.9.2/podspine-v1.9.2-windows-amd64.exe#/podspine.exe",
+            "hash": "fc65da5877dd647abc025789e5491c6380939426c6e24643fcd2d7b5464a7284"
         }
     },
     "bin": "podspine.exe",
