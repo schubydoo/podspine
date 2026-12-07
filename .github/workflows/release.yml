@@ -56,11 +56,11 @@ jobs:
           # x86_64-apple-darwin cross-compiles cleanly there (macos-13, the
           # old Intel runner, has been retired by GitHub).
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-latest
             name: darwin-arm64
             build: native
           - target: x86_64-apple-darwin
-            os: macos-14
+            os: macos-latest
             name: darwin-amd64
             build: native
           - target: x86_64-pc-windows-msvc
