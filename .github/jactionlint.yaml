@@ -1,0 +1,23 @@
+# jactionlint configuration.
+#
+# jactionlint (https://jactionlint.jdx.dev/) is a fork of actionlint that also runs the
+# zizmor audits. The `jactionlint` job in security.yml runs it on every pull request, on
+# push to main, and weekly, and uploads its SARIF to code scanning. To run it locally:
+#
+#   uvx --from jactionlint==2.7.0 jactionlint --strict-exit --no-online
+#
+# The default profile runs the actionlint checks and the zizmor audits. It understands
+# the `$/` self-repository `uses:` syntax and checks those calls, so the ignore that
+# actionlint needed for `$/` (the former .github/actionlint.yaml) is gone.
+profile: default
+
+# Keep this list equal to the required status checks of the `main` ruleset. The rule
+# unreachable-required-check then fails lint when a renamed job, or a `paths:` or
+# `branches:` filter, would leave a required check pending forever.
+required-checks:
+  - name: ci required checks passed
+    branches: [main]
+  - name: security required checks passed
+    branches: [main]
+  - name: conventional PR title
+    branches: [main]
