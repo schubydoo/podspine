@@ -1,7 +1,8 @@
 name: Security
 
 # Podspine's extra security scanners in one file: secret scanning (gitleaks), a
-# container-image CVE scan (trivy), and a GitHub Actions workflow audit (zizmor).
+# container-image CVE scan (trivy), and a GitHub Actions workflow lint and audit
+# (jactionlint, which runs the actionlint checks and the zizmor audits).
 # Each is its own JOB, so they run in parallel and surface individually in
 # the code-scanning Security tab. Rust SAST lives in codeql.yml, and Rust
 # supply-chain (cargo audit/deny) lives in ci.yml; this file deliberately does
@@ -126,21 +127,26 @@ jobs:
           sarif_file: trivy-image.sarif
           category: trivy-image
 
-  zizmor:
-    name: workflow audit
+  jactionlint:
+    name: workflow lint + audit
+    # jactionlint (https://jactionlint.jdx.dev/) is a fork of actionlint that also runs
+    # the zizmor audits, so this one job does both: the actionlint checks (schema,
+    # `${{ }}` expression types, and shellcheck on every `run:` block) and the zizmor
+    # security audits. It replaces the former advisory zizmor job, and it FAILS on a
+    # finding: it is in the `needs:` of the required "security required checks passed"
+    # job below. The rules are in .github/jactionlint.yaml.
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
-      security-events: write
       contents: read
-      actions: read
+      security-events: write # upload-sarif (the job token; App tokens are rejected there)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # podspine-ci App token, so that zizmor's advisory API lookups do not
-      # 403 against the 1,000/hr github-actions[bot] pool. Same-repo only;
-      # fork PRs fall back.
+      # podspine-ci App token (contents: read) for the online checks, so that their
+      # API lookups do not exhaust the 1,000/hr github-actions[bot] pool. Same-repo
+      # only: a fork PR has no App secrets and falls back to GITHUB_TOKEN.
       - name: Mint podspine-ci App token
         id: app-token
         if: >-
@@ -152,23 +158,77 @@ jobs:
           client-id: ${{ secrets.PODSPINE_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.PODSPINE_CI_APP_PRIVATE_KEY }}
           permission-contents: read
-      - name: Set up uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Install zizmor
-        run: uv tool install zizmor
-      # Advisory: `|| true` keeps the SARIF flowing to the Security tab
-      # without a merge gate, while zizmor's cleanliness on these workflows is
-      # confirmed. Drop `|| true` to make it enforcing once a run shows no
-      # findings that are not deliberately accepted.
-      - name: Run zizmor
-        run: zizmor --format sarif . > results.sarif || true
+      # Install the release binary, pinned three ways: the version, the sha256 of the
+      # archive, and GitHub's build attestation, which proves that the release workflow
+      # of jdx/jactionlint built it on this tag. The archive is unpacked in RUNNER_TEMP,
+      # outside the checkout that jactionlint lints.
+      - name: Install jactionlint (version, sha256 and attestation pinned)
+        env:
+          # Keep the annotation directly above the VERSION line, and the SHA256 line
+          # right after it. Renovate bumps the version. It cannot compute the sha256, so
+          # its postUpgradeTask runs `scripts/check_binary_dep_pins.py --fix`, which
+          # writes the digest that GitHub publishes for the asset. `sha256sum -c` fails
+          # a stale pin.
+          # renovate: datasource=github-releases depName=jdx/jactionlint
+          JACTIONLINT_VERSION: "2.7.0"
+          JACTIONLINT_SHA256: "a86405db17b2dd04c0b431d07da7c4cc3ff49f13f5b3c0f72d732d72af4bee7a"
+          # The download and the attestation lookup read a public repository, so the
+          # job token is enough.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="jactionlint_${JACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          dir="$RUNNER_TEMP/jactionlint"
+          mkdir -p "$dir"
+          cd "$dir"
+          gh release download "v${JACTIONLINT_VERSION}" --repo jdx/jactionlint --pattern "$archive"
+          echo "${JACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          gh attestation verify "$archive" --repo jdx/jactionlint \
+            --signer-workflow jdx/jactionlint/.github/workflows/release.yaml \
+            --source-ref "refs/tags/v${JACTIONLINT_VERSION}" --deny-self-hosted-runners
+          tar -xzf "$archive" jactionlint
+          ./jactionlint --version
+          echo "$dir" >> "$GITHUB_PATH"
+      # jactionlint writes one output format per run, so it runs twice. The first run
+      # writes SARIF for the Security tab. The second run is the gate, with `github`
+      # annotations on the PR diff, and it answers its online lookups from the cache of
+      # the first run. --online=strict fails the run (exit 3) when a lookup is skipped,
+      # so the online checks never pass without running. An explicit --shellcheck makes
+      # a missing shellcheck fail the run, so `run:` blocks never go silently unlinted.
+      - name: Write SARIF
+        id: sarif
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          # Exit 1 means findings: the SARIF is complete, and the gate below fails the
+          # job. Exit 2 or 3 means the run itself failed, so the SARIF is not trusted.
+          rc=0
+          jactionlint --format sarif --online=strict --online-token-env GH_TOKEN \
+            --shellcheck shellcheck > jactionlint.sarif || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error title=jactionlint SARIF::jactionlint exited $rc"
+            exit "$rc"
+          fi
+      - name: Run jactionlint
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+        run: >-
+          jactionlint --format github --strict-exit --online=strict --online-token-env GH_TOKEN
+          --shellcheck shellcheck
+      # Upload also when the gate failed, because a run with findings is the one worth
+      # sending to the Security tab. Not when a newer push cancelled the run, and not
+      # for a fork PR, whose read-only token cannot write code scanning results.
       - name: Upload SARIF
+        if: >-
+          ${{ !cancelled()
+          && steps.sarif.outcome == 'success'
+          && (github.event_name != 'pull_request'
+          || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          sarif_file: results.sarif
-          category: zizmor
+          sarif_file: jactionlint.sarif
+          category: jactionlint
 
   security-required-checks-passed:
     name: security required checks passed
@@ -179,7 +239,7 @@ jobs:
     needs:
       - gitleaks
       - trivy-image
-      - zizmor
+      - jactionlint
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
