@@ -59,12 +59,11 @@ jobs:
           echo "::error::podspine-ci App token mint produced an empty token; check the PODSPINE_CI_APP_CLIENT_ID / PODSPINE_CI_APP_PRIVATE_KEY secrets and the App installation."
           exit 1
       # Tag the squash commit that landed on main (merge_commit_sha), not the
-      # orphaned PR head. Full history and tags, for knope's version
-      # comparison.
+      # orphaned PR head. The tag step reads only Cargo.toml at that commit,
+      # and it asks the remote for the tag, so a shallow checkout is enough.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
-          fetch-depth: 0
           persist-credentials: false
       # Create the tag through the API as the App token, which triggers
       # release.yml (the signed build). The version is the workspace version
