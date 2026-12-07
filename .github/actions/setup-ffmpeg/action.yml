@@ -66,6 +66,10 @@ runs:
     - name: Install ffmpeg (macOS)
       if: runner.os == 'macOS'
       shell: bash
+      # No `brew update` first: it costs minutes and is not needed to install
+      # ffmpeg, on GitHub's macOS image and on the self-hosted macOS VM alike.
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
       run: brew install ffmpeg
 
     - name: Install ffmpeg (Windows)

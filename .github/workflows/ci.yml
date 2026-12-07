@@ -57,7 +57,22 @@ jobs:
 
   test:
     name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # The macOS leg runs on the maintainer's self-hosted Mac mini (label `mmini-macos`):
+    # one fresh macOS VM per job, deleted after it. GitHub's hosted macOS capacity is
+    # short. Jobs that waited in its queue failed. Only listed events go there: a push (main)
+    # and a PR whose head branch is in this repository. Any other event, a fork PR, and
+    # a PR whose fork was deleted (its head repo is null) stay on `macos-latest`. Keep
+    # the event list equal to the `on:` triggers. If the Mac is offline, the job waits
+    # in the queue and the required check stays pending. Then set the repo variable
+    # MMINI_MACOS to `false`, which sends the leg back to `macos-latest`, and re-run.
+    # `matrix.os` keeps `macos-latest`, because it names the check. Release builds and
+    # every other job stay on GitHub-hosted runners.
+    runs-on: >-
+      ${{ (matrix.os == 'macos-latest' && vars.MMINI_MACOS != 'false'
+      && (github.event_name == 'push'
+      || (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository)))
+      && 'mmini-macos' || matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -66,6 +81,15 @@ jobs:
         # Add windows-latest here if a Windows target is ever wanted.
         os: [ubuntu-latest, macos-latest]
     steps:
+      # The Mac mini's macOS VM image has no gpg, and codecov-action fails its
+      # dependency check without it. GitHub's macOS image has gpg already.
+      - name: Self-hosted macOS tools
+        if: ${{ runner.environment == 'self-hosted' && runner.os == 'macOS' }}
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          /opt/homebrew/bin/brew install --quiet gnupg
+          echo /opt/homebrew/bin >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
