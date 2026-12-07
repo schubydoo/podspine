@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1 (2026-12-07)
+
+### Security
+
+- Update the lockfile (serde_json 1.0.157), which fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650. ([#512](https://github.com/schubydoo/podspine/pull/512))
+
 ## 1.9.0 (2026-09-24)
 
 ### Features
