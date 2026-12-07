@@ -27,8 +27,9 @@ permissions:
 
 concurrency:
   # Scope by ref, not a bare "nightly": concurrency is evaluated BEFORE the
-  # job's ref guard, so a shared group would let an off-main dispatch wait on
-  # a main nightly that it cannot replace.
+  # job's ref guard, and a group keeps only one pending run. In a shared
+  # group, an off-main dispatch would replace a pending main nightly and then
+  # skip, so that main build would never run.
   # Do not cancel a run in progress: the `image` job pushes to GHCR, and a
   # cancel in the middle of the push can leave `:nightly` half updated. A
   # newer run waits for the running one, and then it replaces it.
