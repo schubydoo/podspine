@@ -170,8 +170,8 @@ jobs:
           # writes the digest that GitHub publishes for the asset. `sha256sum -c` fails
           # a stale pin.
           # renovate: datasource=github-releases depName=jdx/jactionlint
-          JACTIONLINT_VERSION: "2.7.0"
-          JACTIONLINT_SHA256: "a86405db17b2dd04c0b431d07da7c4cc3ff49f13f5b3c0f72d732d72af4bee7a"
+          JACTIONLINT_VERSION: "2.7.1"
+          JACTIONLINT_SHA256: "4aea8bb6a67b0a08820d6990a9abcede410ceff0b357d51ae6c854840a53fdbb"
           # The download and the attestation lookup read a public repository, so the
           # job token is enough.
           GH_TOKEN: ${{ github.token }}
