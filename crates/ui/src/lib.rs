@@ -4,13 +4,13 @@
 //! template files). No player.
 //!
 //! This crate is pure presentation: it takes plain view models ([`BookCard`],
-//! [`BookDetail`]) and returns [`maud::Markup`], so it has no dependency on the
+//! [`BookDetail`]) and returns [`maud::Html`], so it has no dependency on the
 //! index or HTTP layers and is unit-testable without a database. The `http`
 //! crate maps `BookRow`s into these and mounts `GET /` + `GET /book/{slug}`.
 //! See TAD §4. Accessibility target NFR-C3: keyboard-navigable, alt text on
 //! covers, AA contrast, and the feed URL usable without JavaScript.
 
-use maud::{DOCTYPE, Markup, PreEscaped, html};
+use maud::{DOCTYPE, Html, html};
 use qrcode::QrCode;
 use qrcode::render::svg;
 
@@ -233,7 +233,7 @@ impl Theme {
 /// The no-JS theme picker: a small form of submit buttons in the header. Each
 /// button's `formaction` posts to `/theme/{mode}`; the server sets the cookie and
 /// redirects back. The active theme is marked with `aria-pressed` (also styled).
-fn theme_picker(current: Theme) -> Markup {
+fn theme_picker(current: Theme) -> Html {
     html! {
         form.themepicker method="post" aria-label="Colour theme" {
             @for &(mode, value, label) in &[
@@ -257,14 +257,14 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The site footer: the running Podspine version, shown on every page so an
 /// operator can tell what is deployed without inspecting the container tag.
-fn footer() -> Markup {
+fn footer() -> Html {
     html! {
         footer.site { "Podspine v" (VERSION) }
     }
 }
 
 /// Wrap page `body` content in the full HTML document shell for the given `theme`.
-fn page(title: &str, theme: Theme, body: Markup) -> Markup {
+fn page(title: &str, theme: Theme, body: Html) -> Html {
     html! {
         (DOCTYPE)
         html lang="en" data-theme=[theme.attr()] {
@@ -272,7 +272,7 @@ fn page(title: &str, theme: Theme, body: Markup) -> Markup {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 title { (title) }
-                style { (PreEscaped(STYLE)) }
+                style { (Html::from_already_escaped_const(STYLE)) }
             }
             body {
                 header.site {
@@ -289,7 +289,7 @@ fn page(title: &str, theme: Theme, body: Markup) -> Markup {
 /// A cover `<img>` when available, else an accessible lettered placeholder.
 /// `id` is the book's capability `feed_id`: covers are served at
 /// `/cover/{feed_id}`, never the guessable slug.
-fn cover(id: &str, title: &str, has_cover: bool, class: &str) -> Markup {
+fn cover(id: &str, title: &str, has_cover: bool, class: &str) -> Html {
     let initial = title
         .chars()
         .next()
@@ -308,7 +308,7 @@ fn cover(id: &str, title: &str, has_cover: bool, class: &str) -> Markup {
 }
 
 /// The home page: a grid of books, each linking to its detail page.
-pub fn index_page(books: &[BookCard], theme: Theme) -> Markup {
+pub fn index_page(books: &[BookCard], theme: Theme) -> Html {
     page(
         "Podspine",
         theme,
@@ -345,7 +345,7 @@ pub fn index_page(books: &[BookCard], theme: Theme) -> Markup {
 /// list. The page shows the pair, so a long first scan shows movement on each
 /// refresh. `None` means the scan is still walking the library, and the page
 /// then says only that a scan is running.
-pub fn scanning_page(theme: Theme, progress: Option<(usize, usize)>) -> Markup {
+pub fn scanning_page(theme: Theme, progress: Option<(usize, usize)>) -> Html {
     html! {
         (DOCTYPE)
         html lang="en" data-theme=[theme.attr()] {
@@ -354,7 +354,7 @@ pub fn scanning_page(theme: Theme, progress: Option<(usize, usize)>) -> Markup {
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 meta http-equiv="refresh" content="5";
                 title { "Scanning… · Podspine" }
-                style { (PreEscaped(STYLE)) }
+                style { (Html::from_already_escaped_const(STYLE)) }
             }
             body {
                 header.site {
@@ -378,7 +378,7 @@ pub fn scanning_page(theme: Theme, progress: Option<(usize, usize)>) -> Markup {
 }
 
 /// A book's detail page: cover, copy-feed-URL, scannable QR, and how-to panel.
-pub fn book_page(book: &BookDetail, theme: Theme) -> Markup {
+pub fn book_page(book: &BookDetail, theme: Theme) -> Html {
     // The QR encodes the /subscribe helper page, not the raw feed: a raw RSS URL
     // scanned by the iOS Camera opens Safari to bare XML ("can't open"), whereas
     // the helper page offers real per-app "Open in…" deep links.
@@ -401,7 +401,7 @@ pub fn book_page(book: &BookDetail, theme: Theme) -> Markup {
 
                         div.qr {
                             figure role="img" aria-label="QR code that opens the add-to-app page" {
-                                (PreEscaped(qr))
+                                (Html::from_already_escaped(qr))
                             }
                             figcaption.qrcap { "Scan to open the add-to-app page on your phone" }
                         }
@@ -418,7 +418,7 @@ pub fn book_page(book: &BookDetail, theme: Theme) -> Markup {
                     }
                 }
             }
-            script { (PreEscaped(COPY_JS)) }
+            script { (Html::from_already_escaped_const(COPY_JS)) }
         },
     )
 }
@@ -427,7 +427,7 @@ pub fn book_page(book: &BookDetail, theme: Theme) -> Markup {
 /// chapters, or cover art without editing the file or restarting. A plain `POST`
 /// form (no JS), same-origin guarded server-side like the regenerate form. The
 /// re-split runs in the background, so the operator reloads the page to see it.
-fn refresh_panel(slug: &str) -> Markup {
+fn refresh_panel(slug: &str) -> Html {
     html! {
         section.manual {
             h2 { "Refresh this book" }
@@ -447,7 +447,7 @@ fn refresh_panel(slug: &str) -> Markup {
 /// A plain `POST` form — no JS required. `slug` is the (LAN-only) UI key the
 /// route acts on; `feed_id` never appears in the action URL. Feeds are always
 /// kept out of podcast directories, so there is nothing to toggle.
-fn private_panel(slug: &str) -> Markup {
+fn private_panel(slug: &str) -> Html {
     html! {
         section.private {
             h2 { "🔒 Private link" }
@@ -540,7 +540,7 @@ pub fn subscribe_links(feed_url: &str) -> Vec<AppLink> {
 /// accordion, so only one code is ever on screen to scan (desktop→phone
 /// handoff). The book-page QR points here, so an iOS Camera scan lands on
 /// real app links instead of raw feed XML.
-pub fn subscribe_page(book: &BookDetail, theme: Theme) -> Markup {
+pub fn subscribe_page(book: &BookDetail, theme: Theme) -> Html {
     let apps = subscribe_links(&book.feed_url);
     page(
         &format!("Add \u{201c}{}\u{201d} to a podcast app", book.title),
@@ -585,7 +585,7 @@ pub fn subscribe_page(book: &BookDetail, theme: Theme) -> Markup {
                                         summary { (app.name) }
                                         figure.appqr role="img"
                                             aria-label=(format!("QR code to open in {}", app.name)) {
-                                            (PreEscaped(qr_svg_sized(&app.url, 180)))
+                                            (Html::from_already_escaped(qr_svg_sized(&app.url, 180)))
                                         }
                                         p.qrapplink { a href=(app.url) { "Open in " (app.name) } }
                                     }
@@ -606,7 +606,7 @@ pub fn subscribe_page(book: &BookDetail, theme: Theme) -> Markup {
                     }
                 }
             }
-            script { (PreEscaped(COPY_JS)) }
+            script { (Html::from_already_escaped_const(COPY_JS)) }
         },
     )
 }
