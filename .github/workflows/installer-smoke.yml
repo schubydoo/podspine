@@ -104,7 +104,15 @@ jobs:
           tap_dir="$(brew --repository schubydoo/local)"
           mkdir -p "$tap_dir/Formula"
           cp ./Formula/podspine.rb "$tap_dir/Formula/podspine.rb"
-          brew install --formula schubydoo/local/podspine
+          # Homebrew publishes no bottles for Intel macOS. On Intel, it builds
+          # the full ffmpeg dependency tree from source, and that takes more
+          # than an hour. The Intel leg skips the dependencies and tests only
+          # the formula: the Intel URL, the checksum and the install block.
+          if [ "$RUNNER_ARCH" = "X64" ]; then
+            brew install --formula --ignore-dependencies schubydoo/local/podspine
+          else
+            brew install --formula schubydoo/local/podspine
+          fi
           podspine --help | grep -qi podspine
 
   nix:
