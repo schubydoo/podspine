@@ -1,9 +1,13 @@
 name: RustSec lockfile autofix
 
-# Every 6 hours, this workflow audits Cargo.lock against RustSec. It opens an auto-merging
-# PR that moves each vulnerable, unsound or yanked crate within its semver range
-# (scripts/rustsec_autofix.py). deny.toml denies yanked crates, so a yank turns every PR
-# red (pin-project-lite 0.2.18). The short interval limits that red time.
+# Every 6 hours, this workflow audits Cargo.lock against RustSec. It opens a PR that moves
+# each vulnerable, unsound or yanked crate within its semver range
+# (scripts/rustsec_autofix.py). A PR that fixes an advisory auto-merges.
+#
+# A PR that fixes only yanks waits for a person, because a crate's publisher chooses when to
+# yank. The job does not open it while a new version is younger than MIN_AGE_DAYS on
+# crates.io. deny.toml denies yanked crates, so a yank turns every PR red
+# (pin-project-lite 0.2.18), and PRs stay red during that wait too.
 #
 # Renovate cannot cover this. Its OSV alerts see direct deps only, so a crate pinned only in
 # the lockfile waits for the weekly lockFileMaintenance. Until then, `audit · deny` is red on
@@ -96,7 +100,25 @@ jobs:
               echo "::warning::$branch has commits that rustsec-autofix.yml did not write. The job does not push to it or close it."
             fi
           fi
+          # An earlier run can have turned on auto-merge, when the PR also fixed an advisory.
+          # A failure here stops the step, because the PR could then merge by itself.
+          disable_auto_merge() {
+            local auto
+            auto="$(gh pr view --repo "$GITHUB_REPOSITORY" "$existing" --json autoMergeRequest \
+              --jq '.autoMergeRequest != null')"
+            if [ "$auto" != false ]; then
+              gh pr merge --repo "$GITHUB_REPOSITORY" "$existing" --disable-auto
+            fi
+          }
+          auto_merge="$(jq -r '.auto_merge' "$RUNNER_TEMP/rustsec/summary.json")"
           if git diff --quiet -- Cargo.lock; then
+            if [ "$(jq '.held | length' "$RUNNER_TEMP/rustsec/summary.json")" -gt 0 ]; then
+              echo "A yank fix waits for the minimum release age. An open PR stays open."
+              if [ -n "$existing" ] && [ "$owned" = true ]; then
+                disable_auto_merge
+              fi
+              exit 0
+            fi
             echo "The lockfile has no fixable advisories or yanks."
             # A stale PR means that main got the fix another way, for example a manual bump.
             if [ -n "$existing" ] && [ "$owned" = true ]; then
@@ -131,6 +153,10 @@ jobs:
             echo "PR $existing already has this lockfile. Nothing to push."
             exit 0
           fi
+          # Before the push, so that a failure leaves the new commit out of the PR.
+          if [ -n "$existing" ] && [ "$auto_merge" != true ]; then
+            disable_auto_merge
+          fi
           git push --force-with-lease="$lease" "$remote" "HEAD:${branch}"
           if [ -z "$existing" ]; then
             url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
@@ -150,6 +176,10 @@ jobs:
             gh pr edit --repo "$GITHUB_REPOSITORY" "$pr" --add-label no-changelog \
               || echo "::warning::could not add the no-changelog label to PR $pr"
           fi
+          if [ "$auto_merge" != true ]; then
+            echo "::notice::PR $pr fixes only yanked crates, so it waits for a person to merge it."
+            exit 0
+          fi
           # Same as packaging-bump: the change is lockfile-only and semver-compatible, so it
           # lands when every required check passes. Best-effort: a failure leaves a manual merge.
           # `--match-head-commit` makes sure that auto-merge applies only to the commit
@@ -163,6 +193,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
+          # A held yank fix does not fail the run, because a later run opens its PR.
+          held="$(jq -r '.held | join("; ")' "$RUNNER_TEMP/rustsec/summary.json")"
+          if [ -n "$held" ]; then
+            echo "::warning::yanked crates kept until the new versions are old enough: $held"
+          fi
           remaining="$(jq -r '.remaining | join(", ")' "$RUNNER_TEMP/rustsec/summary.json")"
           if [ -n "$remaining" ]; then
             echo "::error::still in the lockfile after cargo update (needs a Cargo.toml change, no newer release is in range, or the update brought it in): $remaining"

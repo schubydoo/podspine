@@ -23,23 +23,38 @@ never forces it. This includes an advisory whose fix needs a manifest change, an
 the update itself brought in. The script restores a lockfile in which the update fixed
 nothing, so such a lockfile never makes a PR.
 
+A crate's publisher can yank a version at any time, and so can choose when this job moves the
+lockfile to a release that no person has read. So an update that fixes only yanks does not
+auto-merge (`auto_merge` is false). The script also holds such an update, and restores the
+lockfile, while a version that the update added is younger than MIN_AGE_DAYS on crates.io. An
+update that fixes an advisory auto-merges and skips the age check, and so do the yanks that it
+fixes in the same lockfile.
+
 Writes into <out_dir>: `body.md` (PR body) and `summary.json`
-({"fixed": [...], "remaining": [...]}; a yank shows as `yanked:<crate>@<version>`). If an
-advisory was fixed, it also writes `.changeset/<first advisory id>.md` in the repo. The name
+({"fixed": [...], "remaining": [...], "held": [...], "auto_merge": bool}; a yank shows as
+`yanked:<crate>@<version>`). If an advisory was fixed, it also writes `.changeset/<first advisory id>.md` in the repo. The name
 is per advisory, so a later run never overwrites an unreleased fragment from an earlier one.
 A yank alone writes no fragment, because it is no security fix.
 """
 
+import datetime
+import http.client
 import json
 import pathlib
 import subprocess
 import sys
 import time
 import tomllib
+import urllib.parse
+import urllib.request
 from typing import NoReturn
 
 WORKSPACES = (pathlib.Path("."),)
 CHANGESETS = pathlib.Path(".changeset")
+MIN_AGE_DAYS = 3
+CRATES_IO = "https://crates.io/api/v1/crates"
+# crates.io refuses an API call without a User-Agent that names the client.
+USER_AGENT = "podspine-rustsec-autofix (https://github.com/schubydoo/podspine)"
 
 
 def die(msg: str) -> NoReturn:
@@ -90,6 +105,39 @@ def new_versions(
     return ", ".join(added) or "removed"
 
 
+def published(name: str, version: str) -> datetime.datetime | None:
+    """When crates.io says `name` `version` was published, or None if the lookup failed."""
+    url = f"{CRATES_IO}/{urllib.parse.quote(name)}/{urllib.parse.quote(version)}"
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            created = json.load(resp)["version"]["created_at"]
+        return datetime.datetime.fromisoformat(created)
+    # URLError and TimeoutError are OSErrors. A body read can also raise HTTPException.
+    except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError) as e:
+        print(f"::warning::could not read the publish time of {name} {version}: {e}")
+        return None
+    finally:
+        # The crates.io crawler policy allows at most one request each second.
+        time.sleep(1)
+
+
+def too_new(added: set[tuple[str, str]]) -> list[str]:
+    """The added versions that are younger than MIN_AGE_DAYS on crates.io.
+
+    A version whose publish time is unknown counts as too new. The next run tries again.
+    """
+    cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=MIN_AGE_DAYS)
+    young = []
+    for name, version in sorted(added):
+        when = published(name, version)
+        if when is None:
+            young.append(f"{name} {version} (publish time unknown)")
+        elif when > cutoff:
+            young.append(f"{name} {version} (published {when:%Y-%m-%d %H:%M} UTC)")
+    return young
+
+
 def ident(v: dict) -> str:
     """The advisory ID, or for a yank (no advisory) the crate and version it covers."""
     if v.get("advisory"):
@@ -118,6 +166,7 @@ def main() -> None:
 
     fixed: list[dict] = []
     remaining: list[dict] = []
+    held: list[str] = []
     for ws in WORKSPACES:
         original = (ws / "Cargo.lock").read_text()
         before = audit(ws)
@@ -155,15 +204,23 @@ def main() -> None:
         remaining += [row(ws, v) for v in after]
         after_ids = {ident(v) for v in after}
         locked_after = locked(ws)
-        ws_fixed = 0
+        ws_fixed: list[dict] = []
         for v in before:
             if ident(v) not in after_ids:
                 r = row(ws, v)
                 r["to"] = new_versions(locked_before, locked_after, r["crate"])
-                fixed.append(r)
-                ws_fixed += 1
+                ws_fixed.append(r)
+        # Look at every version that the update added, because `--recursive` can also move
+        # the dependencies of the yanked crate.
+        if ws_fixed and all(is_yank(r) for r in ws_fixed):
+            young = too_new(locked_after - locked_before)
+            if young:
+                held += [f"{r['id']} (waits for {', '.join(young)})" for r in ws_fixed]
+                ws_fixed = []
+        fixed += ws_fixed
         # An update can move a crate and still fix nothing, because the newer version is
-        # also affected. Keep such a lockfile unchanged, so the workflow opens no PR for it.
+        # also affected. It can also be held for its age. Keep such a lockfile unchanged, so
+        # the workflow opens no PR for it.
         if not ws_fixed:
             (ws / "Cargo.lock").write_text(original)
 
@@ -184,6 +241,17 @@ def main() -> None:
         else:
             what = f"[{r['id']}](https://rustsec.org/advisories/{r['id']})"
         lines.append(f"| {what} | {r['crate']} | {r['from']} | {r['to']} |")
+    advisories = [r for r in fixed if not is_yank(r)]
+    if fixed and not advisories:
+        lines += [
+            "",
+            (
+                "This update replaces only yanked versions, so it does not merge by itself: a "
+                "crate's publisher can yank a version to make this job move the lockfile. "
+                f"Each new version is at least {MIN_AGE_DAYS} days old on crates.io. Look at "
+                "the new versions before you merge."
+            ),
+        ]
     if remaining:
         lines += [
             "",
@@ -199,7 +267,6 @@ def main() -> None:
         ]
     (out / "body.md").write_text("\n".join(lines) + "\n")
 
-    advisories = [r for r in fixed if not is_yank(r)]
     if advisories:
         ids = sorted({r["id"] for r in advisories})
         crates = sorted({f"{r['crate']} {r['to']}" for r in advisories})
@@ -214,6 +281,8 @@ def main() -> None:
     summary = {
         "fixed": sorted({r["id"] for r in fixed}),
         "remaining": sorted({r["id"] for r in remaining}),
+        "held": sorted(held),
+        "auto_merge": bool(advisories),
     }
     (out / "summary.json").write_text(json.dumps(summary))
     print(json.dumps(summary))
