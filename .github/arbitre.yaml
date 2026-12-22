@@ -1,10 +1,10 @@
-# jactionlint configuration.
+# arbitre configuration.
 #
-# jactionlint (https://jactionlint.jdx.dev/) is a fork of actionlint that also runs the
-# zizmor audits. The `jactionlint` job in security.yml runs it on every pull request, on
+# arbitre (https://arbitre.jdx.dev/) is a fork of actionlint that also runs the
+# zizmor audits. The `arbitre` job in security.yml runs it on every pull request, on
 # push to main, and weekly, and uploads its SARIF to code scanning. To run it locally:
 #
-#   uvx --from jactionlint==2.7.0 jactionlint --strict-exit --no-online
+#   uvx --from arbitre==3.1.0 arbitre --strict-exit --no-online
 #
 # The default profile runs the actionlint checks and the zizmor audits. It understands
 # the `$/` self-repository `uses:` syntax and checks those calls, so the ignore that

@@ -6,3 +6,5 @@
 opf = "opf"
 # in-toto is the supply-chain attestation format (`podspine.intoto.jsonl`).
 intoto = "intoto"
+# arbitre (French for referee) is the workflow linter, formerly jactionlint.
+arbitre = "arbitre"
