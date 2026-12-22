@@ -20,7 +20,7 @@ name: tap-sync-trigger
 # No `concurrency:` on purpose. The job runs only when a packaging-bump PR
 # merges, about once per release, and a duplicate dispatch is harmless (each
 # sync no-ops on an unchanged manifest). So there is no run to cancel.
-# jactionlint ignore=concurrency-limits
+# arbitre ignore=concurrency-limits
 on:
   pull_request:
     types: [closed]

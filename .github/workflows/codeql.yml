@@ -16,7 +16,7 @@ name: CodeQL
 #
 # A push to a branch with an open PR runs this workflow twice, once per
 # trigger. That is deliberate: see the `push` and `pull_request` reasons above.
-# jactionlint ignore=duplicate-triggers
+# arbitre ignore=duplicate-triggers
 
 on:
   push:

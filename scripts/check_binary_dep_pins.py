@@ -64,11 +64,11 @@ _WORKFLOW_PINS: tuple[_WorkflowPin, ...] = (
     _WorkflowPin(
         path=".github/workflows/security.yml",
         owner="jdx",
-        repo="jactionlint",
-        version_re=re.compile(r'JACTIONLINT_VERSION:\s*"([^"]+)"'),
-        sha_re=re.compile(r'JACTIONLINT_SHA256:\s*"([0-9a-f]{64})"'),
+        repo="arbitre",
+        version_re=re.compile(r'ARBITRE_VERSION:\s*"([^"]+)"'),
+        sha_re=re.compile(r'ARBITRE_SHA256:\s*"([0-9a-f]{64})"'),
         tag=lambda v: f"v{v}",
-        asset=lambda v: f"jactionlint_{v}_linux_amd64.tar.gz",
+        asset=lambda v: f"arbitre_{v}_linux_amd64.tar.gz",
     ),
 )
 
