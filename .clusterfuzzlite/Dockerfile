@@ -2,7 +2,7 @@
 # toolchain + cargo-fuzz + the sanitizer runtimes; this file only adds the
 # source and the build script.
 # https://google.github.io/clusterfuzzlite/build-integration/rust/
-FROM gcr.io/oss-fuzz-base/base-builder-rust@sha256:d00c92d66544aff1f020219c68ea9c5fabfd1dce786b4a7fefe1a3672d14ebff
+FROM gcr.io/oss-fuzz-base/base-builder-rust@sha256:a7dbc7e68e33c4cc6b5fb4457cfbd0403fa9817306903e4fb1e15fed5bf3cf93
 
 # ffmpeg/ffprobe are NOT needed here: the harnesses fuzz pure parsers
 # (crates/chapters, crates/prober::parse_probe_json), with no subprocess.
