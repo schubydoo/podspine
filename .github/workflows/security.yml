@@ -171,8 +171,8 @@ jobs:
           # writes the digest that GitHub publishes for the asset. `sha256sum -c` fails
           # a stale pin.
           # renovate: datasource=github-releases depName=jdx/arbitre
-          ARBITRE_VERSION: "3.1.0"
-          ARBITRE_SHA256: "158fc62366da34cf3461e2b606ca64026c62bbc1c85b2e4b97d31a64ed9a13e9"
+          ARBITRE_VERSION: "3.2.0"
+          ARBITRE_SHA256: "6773f6aa86ec80d1a613f2b5e27e93ba54100581e36499bdffa4df9325d055f3"
           # The download and the attestation lookup read a public repository, so the
           # job token is enough.
           GH_TOKEN: ${{ github.token }}
