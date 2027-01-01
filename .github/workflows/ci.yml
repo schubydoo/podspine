@@ -34,7 +34,7 @@ jobs:
       # Spell-check all text in the repository (code comments included).
       # False positives go in `typos.toml` at the repository root.
       - name: Typos
-        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+        uses: crate-ci/typos@83ad6785b516791a8063232fa0d4d45a9a58dabb # v1.54.0
       - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           components: rustfmt, clippy
@@ -108,7 +108,7 @@ jobs:
       # profile): the only format Codecov's Test Analytics ingests. Prebuilt
       # binary via install-action, which matches the coverage/supply-chain
       # jobs.
-      - uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+      - uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-nextest
       - name: Test (nextest → JUnit)
@@ -164,7 +164,7 @@ jobs:
           rustflags: ""
       - name: Set up ffmpeg
         uses: $/.github/actions/setup-ffmpeg
-      - uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+      - uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-nextest
       # Same nextest → JUnit → Codecov pipeline as the `test` matrix (see there
@@ -204,7 +204,7 @@ jobs:
           # Built-in caching replaces the Swatinem step; rustflags: "" keeps the
           # action from forcing `-D warnings` on the coverage build.
           rustflags: ""
-      - uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+      - uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-llvm-cov
       - name: Set up ffmpeg
@@ -236,7 +236,7 @@ jobs:
       # compiled both tools from source: by far the slowest step in CI.
       # cargo-audit/deny only read Cargo.toml/lock, so no project toolchain is
       # needed (the runner's cargo dispatches the subcommands).
-      - uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+      - uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-audit,cargo-deny
       - name: Audit
